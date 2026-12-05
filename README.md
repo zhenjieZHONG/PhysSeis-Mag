@@ -124,4 +124,4 @@ For Cascadia (PNW) evaluation or training from scratch, replace `--dataset-name 
 
 ## License
 
-MIT License
+MIT License (see `LICENSE` and `THIRD_PARTY_LICENSES.md` for third-party attributions).
