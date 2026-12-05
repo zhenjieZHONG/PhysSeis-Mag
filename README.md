@@ -1,6 +1,6 @@
 # PhysSeis-Mag
 
-Official PyTorch implementation of **PhysSeis-Mag** for real-time single-station earthquake magnitude estimation from early strong-motion waveforms.
+PyTorch implementation of **PhysSeis-Mag** for real-time single-station earthquake magnitude estimation from early strong-motion waveforms.
 
 ## Requirements
 
@@ -22,8 +22,8 @@ PhysSeis-Mag/
 ├── datasets/      # Event-disjoint HDF5 data loaders (nied.py, pnw.py)
 ├── models/        # SeisT-S backbone, 1D-MFC spectral operator, and CARE head
 ├── training/      # Training, validation, and evaluation routines
-├── utils/         # Logging and helper utilities
-├── config.py      # Command-line arguments and default configurations
+├── utils/         # Logging, metrics, and helper utilities
+├── config.py      # Model, loss, and metric configuration registry
 ├── demo.py        # Self-contained inference smoke test (synthetic waveforms)
 └── main.py        # Main entry point for training and evaluation
 ```
@@ -42,10 +42,8 @@ By default, this loads `./checkpoints/physseis_mag_nied.pth` and reports the bas
 
 ### Preprocessing Summary
 
-Detailed data processing procedures are provided in Section 2 of the accompanying manuscript:
-
 - **Physical units & channel order**: Convert NIED ASCII digital counts (detrended and scaled by station calibration factors) and PNW accelerometer records (from $\mu\text{m/s}^2$, reordered from `(E, N, Z)` to `(N, E, Z)`) to `100 Hz` physical acceleration in $\text{cm/s}^2$. Do not apply per-trace amplitude normalization or random amplitude-scaling augmentation.
-- **P-wave alignment & windowing**: Pick NIED P-wave arrivals ($t_P$) via a fourth-order zero-phase Butterworth bandpass filter (`1–20 Hz`), STA/LTA triggering, and AIC refinement (use catalog P-wave picks for PNW). Extract a `30 s` mother window $[t_P - 3.0\text{ s},\, t_P + 27.0\text{ s}]$ (`3,000` samples per channel) and apply zero-baseline calibration over the pre-P background segment ($[t_P - 3.0\text{ s},\, t_P - 0.5\text{ s}]$ for NIED; $[t_P - 3.0\text{ s},\, t_P]$ for PNW). Modeling uses the `10 s` post-P window (`1,000` samples).
+- **P-wave alignment & windowing**: Pick NIED P-wave arrivals ($t_P$) via a fourth-order zero-phase Butterworth bandpass filter (`1–20 Hz`), STA/LTA triggering, and AIC refinement (use catalog P-wave picks for PNW). Extract a `30 s` mother window $[t_P - 3.0\text{ s}, t_P + 27.0\text{ s}]$ (`3,000` samples per channel) and apply zero-baseline calibration over the pre-P background segment ($[t_P - 3.0\text{ s}, t_P - 0.5\text{ s}]$ for NIED; $[t_P - 3.0\text{ s}, t_P]$ for PNW). Modeling uses the `10 s` post-P window (`1,000` samples).
 - **Event-disjoint splits**: Partition records strictly by earthquake origin time into disjoint training, validation, and test sets so that no event appears across splits.
 
 ### HDF5 Format
@@ -97,7 +95,7 @@ python main.py \
   --seed 42
 ```
 
-Stage 2 (frozen-backbone CARE calibration head, loading the best Stage-1 checkpoint via `MFC_CKPT_PATH` or default `./checkpoints/seist_s_mfc_stage1_nied.pth`):
+Stage 2 (frozen-backbone CARE calibration head, loading the best Stage-1 checkpoint via `MFC_CKPT_PATH`):
 
 ```bash
 MFC_CKPT_PATH=/path/to/stage1_best.pth python main.py \
@@ -117,13 +115,7 @@ MFC_CKPT_PATH=/path/to/stage1_best.pth python main.py \
   --seed 42
 ```
 
-For Cascadia (PNW) evaluation or training, replace `--dataset-name nied --data ./data/nied` with `--dataset-name pnw --data ./data/pnw`. In cross-tectonic transfer experiments (Section 3.4.1), NIED-pretrained weights are fine-tuned across all layers using a cyclical learning rate from `5e-5` to `3e-4` for up to 60 epochs.
-
-## Citation
-
-If you use this code in your research, please cite:
-
-> Zhong, Z., Deng, Y., & Ge, S. (2026). *Physics-guided amplitude-preserving deep learning for real-time earthquake magnitude estimation*. Manuscript under review.
+For Cascadia (PNW) evaluation or training from scratch, replace `--dataset-name nied --data ./data/nied` with `--dataset-name pnw --data ./data/pnw`. For cross-tectonic full-network transfer fine-tuning, initialize the unfrozen `seist_s_mfc_care_emg` architecture from NIED-pretrained weights and fine-tune across all layers with a cyclical learning rate from `5e-5` to `3e-4` for up to 60 epochs.
 
 ## Acknowledgements
 
