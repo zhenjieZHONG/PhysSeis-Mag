@@ -150,10 +150,20 @@ def seist_s_mfc_care_ft_emg(**kwargs):
     Freezes the pre-trained Stage-1 backbone (SeisT-S + 1D-MFC) and base linear head,
     keeping BatchNorm running statistics fixed and Dropout disabled while training only CARE.
     """
-    ckpt_path = kwargs.pop(
-        "mfc_ckpt_path",
-        os.environ.get("MFC_CKPT_PATH", "checkpoints/seist_s_mfc_stage1_nied.pth"),
-    )
+    has_stage1 = "stage1_ckpt_path" in kwargs
+    stage1_ckpt = kwargs.pop("stage1_ckpt_path", None)
+    has_mfc = "mfc_ckpt_path" in kwargs
+    mfc_ckpt = kwargs.pop("mfc_ckpt_path", None)
+
+    if has_stage1:
+        ckpt_path = stage1_ckpt
+    elif has_mfc:
+        ckpt_path = mfc_ckpt
+    else:
+        ckpt_path = os.environ.get(
+            "MFC_CKPT_PATH", "checkpoints/seist_s_mfc_stage1_nied.pth"
+        )
+
     model = SeismogramTransformerMFC(
         output_head=partial(
             CAREHeadRegression,
@@ -166,7 +176,8 @@ def seist_s_mfc_care_ft_emg(**kwargs):
         if not os.path.exists(ckpt_path):
             raise FileNotFoundError(
                 f"Stage-1 backbone checkpoint not found: '{ckpt_path}'. "
-                "Provide a valid path via `mfc_ckpt_path` or set the `MFC_CKPT_PATH` environment variable."
+                "Provide a valid path via `stage1_ckpt_path` / `mfc_ckpt_path` "
+                "or set the `MFC_CKPT_PATH` environment variable."
             )
 
         ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
